@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { db } from './supabaseClient';
 import { check } from './useTable';
 export default function Auth({ recovery, done }) {
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState(location.pathname === '/signup' ? 'signup' : 'login');
   const [msg, setMsg] = useState('');
   const m = recovery ? 'reset' : mode;
   async function submit(e) {
