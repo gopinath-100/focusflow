@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FocusFlow</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Poppins:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--p:#6366F1;--s:#8B5CF6;--bg:#F8FAFC;--c:#fff;--t:#0F172A;--m:#64748B;--b:#E2E8F0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px Inter,sans-serif}
+h1,h2{font-family:Poppins,sans-serif;margin:0 0 16px}
+nav{display:flex;gap:4px;padding:10px;background:var(--c);border-bottom:1px solid var(--b);overflow-x:auto}
+main{max-width:900px;margin:auto;padding:20px}
+input,select,button{font:inherit;padding:10px 12px;border:1px solid var(--b);border-radius:8px;background:var(--c);color:var(--t)}
+button{cursor:pointer}.pri{background:var(--p);border-color:var(--p);color:#fff}nav .on{background:var(--p);color:#fff}
+.card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1;min-width:160px}
+small{color:var(--m)}.num{font:600 28px Poppins}
+.ring{width:260px;height:260px;border-radius:50%;margin:20px auto;display:grid;place-items:center}
+.ring div{width:228px;height:228px;border-radius:50%;background:var(--c);display:grid;place-content:center;text-align:center;font:600 52px Poppins}
+.bars{display:flex;gap:8px;height:140px;align-items:flex-end}.bars div{flex:1;text-align:center;font-size:12px}.bars i{display:block;background:var(--p);border-radius:6px 6px 0 0}
+#auth{max-width:380px;margin:8vh auto;padding:20px}#auth input,#auth button{width:100%;margin-bottom:10px}
+</style></head><body><div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db=supabase.createClient('https://wblxterhozksqtoyoclz.supabase.co','sb_publishable_5uymXSwkAqQrXMLKXs4rSg_D6JjQpV1');
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const day=d=>new Date(d).toLocaleDateString('en-CA');
+let user,tasks=[],logs=[],view='Dashboard',mode='login',q='',filter='All',edit=null;
+let cfg={Focus:25,'Short break':5,'Long break':15};try{Object.assign(cfg,JSON.parse(localStorage.ff||'{}'))}catch{}
+let T={mode:'Focus',left:cfg.Focus*60,end:0,count:0,task:''};
+const ok=r=>{if(r.error)alert(r.error.message);return r};
+async function load(){tasks=ok(await db.from('tasks').select('*').order('due_date')).data||[];logs=ok(await db.from('focus_sessions').select('*').order('started_at',{ascending:false})).data||[];render()}
+function auth(){const t={login:'Sign in',signup:'Create account',forgot:'Send reset link',reset:'Save new password'}[mode];
+$('app').innerHTML=`<div id="auth" class="card"><h1>FocusFlow</h1><p>Focus better. Achieve more.</p>
+${mode=='reset'?'':'<input id="em" type="email" placeholder="Email">'}${mode=='forgot'?'':'<input id="pw" type="password" placeholder="Password (6+ characters)">'}
+<button class="pri" onclick="submitAuth()">${t}</button><p id="msg"></p>
+<button onclick="mode='${mode=='login'?'signup':'login'}';auth()">${mode=='login'?'Create account':'Back to sign in'}</button>${mode=='login'?`<button onclick="mode='forgot';auth()">Forgot password</button>`:''}</div>`}
+async function submitAuth(){const email=$('em')?.value,password=$('pw')?.value,o={emailRedirectTo:location.origin};
+const r=mode=='login'?await db.auth.signInWithPassword({email,password}):mode=='signup'?await db.auth.signUp({email,password,options:o}):mode=='forgot'?await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin}):await db.auth.updateUser({password});
+if(r.error)return $('msg').textContent=r.error.message;
+if(mode=='signup'&&!r.data.session||mode=='forgot')$('msg').textContent='Check your email for the link.';
+if(mode=='reset'){mode='login';load()}}
+const card=(l,v)=>`<div class="card"><small>${l}</small><div class="num">${v}</div></div>`;
+function week(){const d=[...Array(7)].map((_,i)=>{const x=new Date();x.setDate(x.getDate()-6+i);return[x.toLocaleDateString('en',{weekday:'short'}),logs.filter(l=>day(l.started_at)==day(x)).reduce((a,l)=>a+l.minutes,0)]}),max=Math.max(25,...d.map(a=>a[1]));
+return`<div class="card"><h2>Last 7 days</h2><div class="bars">${d.map(([n,m])=>`<div>${m}m<i style="height:${m/max*90}px"></i>${n}</div>`).join('')}</div></div>`}
+const row=t=>`<div class="card row"><div class="grow"><b>${esc(t.title)}</b><br><small>${esc(t.subject||'General')}, ${t.priority} priority, ${t.status}, due ${t.due_date||'not set'}<br>${esc(t.description)}</small></div>
+<button onclick="setStatus('${t.id}','${t.status=='Completed'?'Pending':'Completed'}')">${t.status=='Completed'?'Reopen':'Complete'}</button><button onclick="edit='${t.id}';view='Tasks';render()">Edit</button><button onclick="del('${t.id}')">Delete</button></div>`;
+const list=()=>tasks.filter(t=>(filter=='All'||t.status==filter||t.priority==filter)&&t.title.toLowerCase().includes(q.toLowerCase())).map(row).join('')||'<p>No matching tasks.</p>';
+const opts=(a,v)=>a.map(x=>`<option ${x==v?'selected':''}>${x}</option>`).join('');
+const clock=()=>`${String(T.left/60|0).padStart(2,0)}:${String(T.left%60).padStart(2,0)}`;
+const ring=()=>`conic-gradient(${T.mode=='Focus'?'var(--p),var(--s)':'#06B6D4,#22C55E'} ${100-T.left/(cfg[T.mode]*60)*100}%,var(--b) 0)`;
+const pages={
+Dashboard(){const open=tasks.filter(t=>t.status!='Completed'),today=logs.filter(l=>day(l.started_at)==day(new Date()));
+return`<h1>Let’s make today productive</h1><div class="grid">${card('Total tasks',tasks.length)}${card('Completed',tasks.length-open.length)}${card('Pending',open.length)}${card('Overdue',open.filter(t=>t.due_date&&t.due_date<day(new Date())).length)}${card('Focus today',today.reduce((a,l)=>a+l.minutes,0)+'m')}${card('Sessions today',today.length)}</div>${week()}<h2>Upcoming</h2>${open.slice(0,5).map(row).join('')||'<p>Add a task to get started.</p>'}`},
+Tasks(){const e=tasks.find(t=>t.id==edit)||{};return`<h1>${e.id?'Edit task':'My tasks'}</h1><div class="card row"><input id="ti" class="grow" placeholder="Task title" value="${esc(e.title)}"><input id="su" placeholder="Subject" value="${esc(e.subject)}"><input id="du" type="date" value="${e.due_date||''}"><select id="pr">${opts(['Low','Medium','High'],e.priority||'Medium')}</select><select id="st">${opts(['Pending','In Progress','Completed'],e.status)}</select><input id="mi" type="number" min="1" placeholder="Minutes" value="${e.minutes||''}"><input id="de" class="grow" placeholder="Description" value="${esc(e.description)}"><button class="pri" onclick="save()">${e.id?'Save task':'Add task'}</button></div>
+<div class="row card"><input class="grow" placeholder="Search tasks" value="${esc(q)}" oninput="q=this.value;$('list').innerHTML=list()"><select onchange="filter=this.value;render()">${opts(['All','Pending','In Progress','Completed','Low','Medium','High'],filter)}</select></div><div id="list">${list()}</div>`},
+Timer(){return`<div class="card" style="text-align:center"><div class="row" style="justify-content:center">${Object.keys(cfg).map(m=>`<button class="${m==T.mode?'pri':''}" onclick="setMode('${m}')">${m}</button>`).join('')}</div><div id="ring" class="ring" style="background:${ring()}"><div><span id="clock">${clock()}</span><small style="font-size:14px">${T.count} sessions done</small></div></div>
+<select onchange="T.task=this.value"><option value="">No task selected</option>${tasks.filter(t=>t.status!='Completed').map(t=>`<option value="${t.id}" ${t.id==T.task?'selected':''}>${esc(t.title)}</option>`).join('')}</select><p><button class="pri" onclick="toggle()">${T.end?'Pause':'Start'}</button> <button onclick="setMode(T.mode)">Reset</button> <button onclick="setMode(T.mode=='Focus'?'Short break':'Focus')">Skip</button></p></div>`},
+Calendar(){const n=new Date(),y=n.getFullYear(),m=n.getMonth();return`<h1>${n.toLocaleDateString('en',{month:'long',year:'numeric'})}</h1><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">${'Sun Mon Tue Wed Thu Fri Sat'.split(' ').map(d=>`<small>${d}</small>`).join('')}${'<div></div>'.repeat(new Date(y,m,1).getDay())}${[...Array(new Date(y,m+1,0).getDate())].map((_,i)=>`<div class="card" style="padding:6px;margin:0;min-height:64px;overflow:hidden">${i+1}${tasks.filter(t=>t.due_date==day(new Date(y,m,i+1))).map(t=>`<div style="font-size:11px;color:var(--p)">${esc(t.title)}</div>`).join('')}</div>`).join('')}</div>`},
+History(){return`<h1>Focus history</h1>${week()}<p>Total: ${logs.reduce((a,l)=>a+l.minutes,0)} minutes</p>${logs.map(l=>`<div class="card">${new Date(l.started_at).toLocaleString()}, ${l.minutes} min<br><small>${esc(tasks.find(t=>t.id==l.task_id)?.title||'No task')}</small></div>`).join('')}`},
+Settings(){return`<h1>Settings</h1><div class="card"><p>Signed in as ${esc(user.email)}</p>${Object.keys(cfg).map((k,i)=>`<p>${k} minutes <input id="c${i}" type="number" min="1" value="${cfg[k]}"></p>`).join('')}<button class="pri" onclick="saveCfg()">Save settings</button> <button onclick="db.auth.signOut()">Sign out</button></div>`}};
+function render(){if(!user||mode=='reset')return auth();$('app').innerHTML=`<nav>${Object.keys(pages).map(p=>`<button class="${p==view?'on':''}" onclick="view='${p}';edit=null;render()">${p}</button>`).join('')}</nav><main>${pages[view]()}</main>`}
+async function save(){const v=i=>$(i).value.trim();if(!v('ti'))return alert('Enter a task title.');const x={title:v('ti'),subject:v('su'),description:v('de'),due_date:v('du')||null,priority:v('pr'),status:v('st'),minutes:+v('mi')||null};ok(await(edit?db.from('tasks').update(x).eq('id',edit):db.from('tasks').insert(x)));edit=null;load()}
+async function setStatus(id,status){ok(await db.from('tasks').update({status}).eq('id',id));load()}
+async function del(id){if(confirm('Delete this task?')){ok(await db.from('tasks').delete().eq('id',id));load()}}
+function setMode(m){T.mode=m;T.end=0;T.left=cfg[m]*60;render()}
+function toggle(){T.end=T.end?0:Date.now()+T.left*1000;render()}
+function saveCfg(){Object.keys(cfg).forEach((k,i)=>cfg[k]=Math.max(1,+$('c'+i).value||cfg[k]));try{localStorage.ff=JSON.stringify(cfg)}catch{}setMode('Focus')}
+setInterval(async()=>{if(!T.end)return;T.left=Math.max(0,Math.round((T.end-Date.now())/1000));
+if(!T.left){T.end=0;if(T.mode=='Focus'){T.count++;const m=cfg.Focus;setMode(T.count%4?'Short break':'Long break');ok(await db.from('focus_sessions').insert({minutes:m,task_id:T.task||null,started_at:new Date(Date.now()-m*60000)}));load()}else setMode('Focus');return}
+if($('clock')){$('clock').textContent=clock();$('ring').style.background=ring()}},500);
+db.auth.onAuthStateChange((e,s)=>{const was=user?.id;user=s?.user;if(e=='PASSWORD_RECOVERY')mode='reset';if(!user){tasks=[];logs=[];T.end=0;render()}else if(mode=='reset')auth();else if(was!=user.id)setTimeout(load)});
+</script></body></html>
