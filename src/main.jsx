@@ -1,5 +1,14 @@
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, useLocation } from 'react-router-dom';
 import App from './App.jsx';
+import Landing from './Landing.jsx';
+import { db } from './supabaseClient';
 import './styles.css';
-createRoot(document.getElementById('root')).render(<BrowserRouter><App /></BrowserRouter>);
+function Root() {
+  const [session, setSession] = useState();
+  const { pathname } = useLocation();
+  useEffect(() => db.auth.onAuthStateChange((e, s) => setSession(s)).data.subscription.unsubscribe, []);
+  return session === null && pathname === '/' ? <Landing /> : <App key={pathname === '/signup' ? 'signup' : 'app'} />;
+}
+createRoot(document.getElementById('root')).render(<BrowserRouter><Root /></BrowserRouter>);
