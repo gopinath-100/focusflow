@@ -16,6 +16,10 @@ small{color:var(--m)}.num{font:600 28px Poppins}
 .ring div{width:228px;height:228px;border-radius:50%;background:var(--c);display:grid;place-content:center;text-align:center;font:600 52px Poppins}
 .bars{display:flex;gap:8px;height:140px;align-items:flex-end}.bars div{flex:1;text-align:center;font-size:12px}.bars i{display:block;background:var(--p);border-radius:6px 6px 0 0}
 #auth{max-width:380px;margin:8vh auto;padding:20px}#auth input,#auth button{width:100%;margin-bottom:10px}
+.card{box-shadow:0 8px 24px -16px #312e8140}button:hover{filter:brightness(.96)}:focus-visible{outline:3px solid #06B6D4}
+.pri{background:linear-gradient(135deg,var(--p),var(--s))}
+body:has(#auth){background:linear-gradient(135deg,#312E81,#6366F1,#8B5CF6) fixed}#auth{box-shadow:0 30px 60px -20px #0008;padding:32px}#auth h1{font-size:36px;color:var(--p)}
+@media(min-width:800px){nav{position:fixed;inset:0 auto 0 0;width:210px;flex-direction:column;padding:20px 12px;border-right:1px solid var(--b)}nav:before{content:"FocusFlow";font:600 22px Poppins;color:var(--p);padding:0 12px 16px}nav button{text-align:left;border:0}main{margin-left:max(210px,calc(50% - 345px));max-width:900px;padding:32px}}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -28,10 +32,11 @@ let T={mode:'Focus',left:cfg.Focus*60,end:0,count:0,task:''};
 const ok=r=>{if(r.error)alert(r.error.message);return r};
 async function load(){tasks=ok(await db.from('tasks').select('*').order('due_date')).data||[];logs=ok(await db.from('focus_sessions').select('*').order('started_at',{ascending:false})).data||[];render()}
 function auth(){const t={login:'Sign in',signup:'Create account',forgot:'Send reset link',reset:'Save new password'}[mode];
-$('app').innerHTML=`<div id="auth" class="card"><h1>FocusFlow</h1><p>Focus better. Achieve more.</p>
+$('app').innerHTML=`<div id="auth" class="card"><h1>FocusFlow</h1><p>Focus better. Manage smarter. Achieve more.</p>
 ${mode=='reset'?'':'<input id="em" type="email" placeholder="Email">'}${mode=='forgot'?'':'<input id="pw" type="password" placeholder="Password (6+ characters)">'}
-<button class="pri" onclick="submitAuth()">${t}</button><p id="msg"></p>
+<button class="pri" onclick="submitAuth()">${t}</button>${mode=='login'||mode=='signup'?'<button onclick="google()">Continue with Google</button>':''}<p id="msg"></p>
 <button onclick="mode='${mode=='login'?'signup':'login'}';auth()">${mode=='login'?'Create account':'Back to sign in'}</button>${mode=='login'?`<button onclick="mode='forgot';auth()">Forgot password</button>`:''}</div>`}
+const google=()=>db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}}).then(ok);
 async function submitAuth(){const email=$('em')?.value,password=$('pw')?.value,o={emailRedirectTo:location.origin};
 const r=mode=='login'?await db.auth.signInWithPassword({email,password}):mode=='signup'?await db.auth.signUp({email,password,options:o}):mode=='forgot'?await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin}):await db.auth.updateUser({password});
 if(r.error)return $('msg').textContent=r.error.message;
